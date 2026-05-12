@@ -14,8 +14,6 @@ from steam.client import SteamClient
 from steam.enums.common import EResult
 from steam.guard import SteamAuthenticator
 
-CAPTCHA_URL_TEMPLATE = "https://steamcommunity.com/login/rendercaptcha/?gid={gid}"
-
 
 class SteamLoginError(RuntimeError):
     """Login could not complete — bad credentials, rate-limited, network, etc."""
@@ -26,22 +24,19 @@ class ExistingGuardStillActive(RuntimeError):
 
 
 def login(console: Console, *, username: str, password: str) -> SteamClient:
-    """Log in to Steam, handling email-code and captcha challenges interactively.
+    """Log in to Steam, handling email-code challenges interactively.
 
     Refuses to proceed if the account still has an active authenticator —
     TwinGuard's whole purpose is to set up a fresh one.
     """
     client = SteamClient()
     auth_code: str | None = None
-    captcha_text: str | None = None
-    captcha_gid: int = -1
 
     for _ in range(5):
         result = client.login(
             username=username,
             password=password,
             auth_code=auth_code,
-            captcha=captcha_text,
         )
 
         if result == EResult.OK:
@@ -64,15 +59,6 @@ def login(console: Console, *, username: str, password: str) -> SteamClient:
             auth_code = questionary.text("Email code:").ask()
             if not auth_code:
                 raise SteamLoginError("No email code entered.")
-            continue
-
-        if result == EResult.AccountLoginDeniedNeedCaptcha:
-            captcha_gid = client.captcha_gid
-            url = CAPTCHA_URL_TEMPLATE.format(gid=captcha_gid)
-            console.print(f"[cyan]Steam wants a captcha solved:[/cyan] {url}")
-            captcha_text = questionary.text("Captcha text:").ask()
-            if not captcha_text:
-                raise SteamLoginError("No captcha text entered.")
             continue
 
         if result == EResult.InvalidPassword:
