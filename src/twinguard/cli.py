@@ -1,0 +1,18 @@
+from rich.console import Console
+
+from twinguard.wizard import run_wizard
+
+console = Console()
+
+
+def main() -> int:
+    try:
+        run_wizard(console)
+        return 0
+    except KeyboardInterrupt:
+        console.print("\n[yellow]Cancelled by user. No changes were finalised.[/yellow]")
+        return 130
+    except Exception as exc:
+        console.print(f"\n[red bold]Unexpected error:[/red bold] {exc}")
+        console.print_exception()
+        return 1
