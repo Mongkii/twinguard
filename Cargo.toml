@@ -1,0 +1,23 @@
+[package]
+name = "twinguard"
+version = "0.1.0"
+edition = "2021"
+description = "Guided CLI wizard that clones your Steam Guard authenticator into bot-usable secrets."
+license = "MIT"
+repository = "https://github.com/Jasperhino/twinguard"
+keywords = ["steam", "steam-guard", "2fa", "totp", "cli"]
+categories = ["command-line-utilities"]
+
+[[bin]]
+name = "twinguard"
+path = "src/main.rs"
+
+[dependencies]
+steamguard = "0.14.2"
+reqwest = { version = "0.12.7", features = ["blocking"] }
+rpassword = "7.3.1"
+dialoguer = "0.11"
+console = "0.15"
+anyhow = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

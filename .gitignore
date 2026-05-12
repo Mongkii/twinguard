@@ -49,3 +49,7 @@ Thumbs.db
 .pytest_cache/
 .ruff_cache/
 .mypy_cache/
+
+# Rust
+target/
+Cargo.lock.bak
