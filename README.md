@@ -2,6 +2,10 @@
 
 A guided CLI wizard that clones your Steam Guard Mobile Authenticator into bot-usable secrets — without breaking the authenticator on your phone.
 
+
+https://github.com/user-attachments/assets/9bd017b3-65eb-466e-bd7c-2ccb2bb77451
+
+
 If you want a Steam trading bot, market bot, or any account that logs in autonomously, you need the `shared_secret` and `identity_secret`. Steam generates those secrets exactly once, during initial Steam Guard setup, and never exposes them after that. The only way to extract them is to remove your current authenticator and add a new one through a script that captures the values before Steam hides them again.
 
 TwinGuard does exactly that, with one important twist: **it stops the registration halfway through, so you can finalise on your phone.** Steam serves the same pending registration to your Steam Mobile app and to the script, which means both end up holding the same `shared_secret`. Your phone keeps generating Steam Guard codes normally, and your bot generates identical ones.
