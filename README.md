@@ -20,6 +20,8 @@ pipx run twinguard
 
 That's it. No clone, no venv, no pip install. The wizard takes it from there.
 
+> **Windows users:** run TwinGuard from **cmd.exe**, **PowerShell**, or **Windows Terminal**. Git Bash / MinTTY / Cygwin terminals don't expose a real Windows console, which the interactive prompts require.
+
 ## What you need before starting
 
 - A Steam account.

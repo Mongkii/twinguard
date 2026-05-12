@@ -7,7 +7,7 @@ name = "twinguard"
 version = "0.1.0"
 description = "Guided CLI wizard that clones your Steam Guard authenticator into bot-usable secrets."
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.14"
 license = { text = "MIT" }
 authors = [{ name = "Jasper Blum" }]
 keywords = ["steam", "steam-guard", "2fa", "totp", "trading-bot", "cli", "wizard"]
@@ -18,14 +18,12 @@ classifiers = [
     "License :: OSI Approved :: MIT License",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.10",
-    "Programming Language :: Python :: 3.11",
-    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.14",
     "Topic :: Security",
     "Topic :: Utilities",
 ]
 dependencies = [
-    "steam>=1.4.4",
+    "steam[client]>=1.4.4",
     "questionary>=2.0.1",
     "rich>=13.7.0",
     "protobuf>=3.20",
