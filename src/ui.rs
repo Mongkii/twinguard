@@ -79,7 +79,7 @@ extern "C" fn interrupt(sig: libc::c_int) {
         libc::write(libc::STDOUT_FILENO, LEAVE.as_ptr().cast(), LEAVE.len());
         let hint = concat!(
             "已中断。如已申请登记，请在 iPhone 核实状态。",
-            "如已选择持久化登录，请撤销本次 TwinGuard Mac 授权。\n"
+            "如已按 R 重新登录，请撤销本次 TwinGuard Mac 授权。\n"
         );
         libc::write(libc::STDERR_FILENO, hint.as_ptr().cast(), hint.len());
         libc::_exit(128 + sig);
@@ -170,20 +170,23 @@ impl Panel {
             .fg(Color::Indexed(tone as u8))
             .bold(),
         );
-        self.lines.push(Line::from(hint.to_owned()));
+        if !hint.is_empty() {
+            self.lines.push(Line::from(hint.to_owned()));
+        }
         self
     }
 
-    fn mode_label(&self) -> &'static str {
-        match self.mode {
-            Mode::Demo => "DEMO · 扫码演练",
-            Mode::Live => "LIVE · 正式",
+    fn brand(&self) -> Line<'static> {
+        let mut brand = Line::from("TwinGuard".bold());
+        if self.mode == Mode::Demo {
+            brand.push_span(" · DEMO · 功能测试".yellow());
         }
+        brand
     }
 
     fn plain(&self, action: &Line) -> Result<()> {
         let mut out = io::stdout().lock();
-        writeln!(out, "\nTwinGuard · {} · {}", self.mode_label(), self.title)?;
+        writeln!(out, "\n{} · {}", self.brand(), self.title)?;
         for line in &self.lines {
             writeln!(out, "{line}")?;
         }
@@ -219,11 +222,8 @@ impl Panel {
                 Length(if input { 1 } else { 0 }),
             ])
             .areas(area);
-            let brand = Line::from(vec![
-                " ▰▰ ".cyan(),
-                "TwinGuard  ".bold(),
-                self.mode_label().yellow(),
-            ]);
+            let mut brand = self.brand();
+            brand.spans.insert(0, " ▰▰ ".cyan());
             frame.render_widget(brand, header);
             let step = self.step as usize;
             if self.mode == Mode::Demo {

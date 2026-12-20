@@ -76,7 +76,9 @@ pub(super) fn start() -> ExitCode {
         }
     };
     if flow.persistent {
-        eprintln!("持久化登录提醒 · 在 Steam Guard → 授权设备核对时间，只登出本次 TwinGuard Mac，保留 iPhone。");
+        eprintln!(
+            "授权提醒 · 在 Steam Guard → 授权设备核对时间，只登出本次 TwinGuard Mac，保留 iPhone。"
+        );
     }
     status
 }
@@ -116,14 +118,10 @@ impl Flow {
         let ready = self
             .panel("开始前，请确认")
             .ok("Steam 时钟", "检查通过")
-            .instruction("已完成 --demo，已关闭录屏、屏幕共享和终端记录", "")
-            .instruction("iPhone、绑定邮箱和手机号可用，已备份恢复码", "")
+            .instruction("已执行 --demo，确认 1Password 绑定可用", "")
+            .instruction("iPhone、绑定邮箱和手机号可用，令牌恢复码已备份", "")
             .instruction("一次只登记一个账号，目标账号", "已无移动令牌")
-            .note(
-                Tone::Warn,
-                "移除旧令牌会导致 15 天交易和市场限制。",
-                "程序不会移除令牌。共存无官方保证。已绑定成功的账号请退出。",
-            );
+            .note(Tone::Warn, "移除旧令牌会导致 15 天交易和市场限制。", "");
         if ready.choose((ENTER, "确认并登录"), ('Q', "退出"))? == 'Q' {
             drop(screen);
             return self.cancel();
@@ -132,7 +130,6 @@ impl Flow {
         self.step = Step::Login;
         let name = self
             .panel("登录 Steam")
-            .field("会话请求", "非持久化 · Ephemeral")
             .note(
                 Tone::Info,
                 "请输入 Steam 登录名",
@@ -148,16 +145,16 @@ impl Flow {
         let completed = match self.attempt(&steam, name, Ephemeral) {
             Err(e) if e.is::<SessionDenied>() => {
                 let panel = self
-                    .panel("非持久化会话被拒绝")
+                    .panel("Steam 拒绝访问")
                     .field("原因", &e.to_string())
-                    .field("可选操作", "仅重试一次持久化登录")
+                    .field("可选操作", "重新登录，改用持久化登录路径，仅重试一次")
                     .note(
                         Tone::Warn,
                         "也可能是账号权限问题。已收到激活消息请退出核实。",
-                        "授权可能保留。即使中断，也请单独撤销本次 TwinGuard Mac 授权。",
+                        "重试后，退出程序时授权可能仍有效。请单独撤销本次 TwinGuard Mac 授权。",
                     );
-                if panel.choose(('P', "同意持久化登录并重试"), ('Q', "退出"))? == 'Q' {
-                    bail!("未切换持久化会话");
+                if panel.choose(('R', "同意并重新登录"), ('Q', "退出"))? == 'Q' {
+                    bail!("已放弃重试");
                 }
                 self.persistent = true;
                 self.attempt(&steam, name, Persistent)?
@@ -171,7 +168,6 @@ impl Flow {
         self.step = Step::Done;
         let panel = self
             .panel("登记完成")
-            .ok("会话请求", self.session_label())
             .ok("iPhone", "令牌状态和动态码已核验")
             .ok("1Password", "动态码核对通过")
             .note(
@@ -202,14 +198,6 @@ impl Flow {
             if panel()?.choose(('R', "刷新二维码"), ('Q', "结束演练"))? == 'Q' {
                 return Ok(());
             }
-        }
-    }
-
-    fn session_label(&self) -> &'static str {
-        if self.persistent {
-            "持久化 · Persistent"
-        } else {
-            "非持久化 · Ephemeral"
         }
     }
 
@@ -260,10 +248,7 @@ impl Flow {
             .instruction("打开 Steam App，切换到 ", name)
             .instruction("进入 Steam Guard，选择 ", "添加验证器")
             .instruction("在手机上完成激活，单独保存 ", "新恢复码")
-            .ok(
-                "登记已受理",
-                &format!("{}  ·  {channel}", self.session_label()),
-            )
+            .ok("登记已受理", &channel)
             .note(
                 Tone::Warn,
                 "只在 Steam App 输入激活码。请勿在终端输入恢复码。",
@@ -284,15 +269,11 @@ impl Flow {
     }
 
     fn login(&self, steam: &Steam, name: &str, mode: Persistence) -> Result<Session> {
-        let panel = self
-            .panel("输入登录密码")
-            .field("Steam 登录名", name)
-            .field("会话请求", self.session_label())
-            .note(
-                Tone::Info,
-                "每个字符显示一个圆点，可用退格修改。",
-                "请直接在本机输入，不要将密码作为命令行参数。",
-            );
+        let panel = self.panel("输入登录密码").field("Steam 登录名", name).note(
+            Tone::Info,
+            "每个字符显示一个圆点，可用退格修改。",
+            "",
+        );
         let password = panel.masked("密码", "输入 Steam 密码")?;
         self.panel("登录 Steam").wait("正在请求登录…")?;
         let response = steam.begin(name, &password, mode);
@@ -388,7 +369,7 @@ impl Flow {
         for _ in 0..4 {
             let mut panel = self
                 .panel("添加到 1Password")
-                .ok("登记验证通过", self.session_label())
+                .ok("iPhone", "令牌状态和动态码已核验")
                 .instruction("在 1Password 打开 ", name)
                 .instruction("添加一次性密码，扫码后 ", "保存条目");
             panel = if retry {
