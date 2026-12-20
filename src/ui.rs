@@ -162,10 +162,17 @@ impl Panel {
         self
     }
 
+    pub(crate) fn heading(mut self, text: &'static str) -> Self {
+        self.lines.push(Line::default());
+        self.lines.push(Line::from(text).bold());
+        self
+    }
+
     pub(crate) fn instruction(mut self, body: &str, focus: &str) -> Self {
         self.instructions += 1;
         self.lines.push(Line::from(vec![
-            format!("{}  ", self.instructions).cyan(),
+            // 列表缩进一列，用不换行空格将编号和正文保持在同一行
+            format!(" {}\u{a0}\u{a0}", self.instructions).cyan(),
             body.to_owned().into(),
             focus.to_owned().bold(),
         ]));

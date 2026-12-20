@@ -118,6 +118,7 @@ impl Flow {
         let ready = self
             .panel("开始前，请确认")
             .ok("Steam 时钟", "检查通过")
+            .heading("请手动确认：")
             .instruction("已执行 --demo，确认 1Password 绑定可用", "")
             .instruction("iPhone、绑定邮箱和手机号可用，令牌恢复码已备份", "")
             .instruction("一次只登记一个账号，目标账号", "已无移动令牌")
