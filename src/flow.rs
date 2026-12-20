@@ -3,7 +3,9 @@ use crate::{
     Session, Steam, HELP,
 };
 use anyhow::{bail, ensure, Result};
+use data_encoding::BASE32_NOPAD;
 use percent_encoding::{utf8_percent_encode, NON_ALPHANUMERIC};
+use rustix::process::{setrlimit, Resource, Rlimit};
 use std::{
     io::{self, IsTerminal},
     process::ExitCode,
@@ -103,10 +105,8 @@ impl Flow {
                 let _screen = Screen::open()?;
                 return self.demo();
             }
-            _ => ensure!(
-                args.is_empty(),
-                "参数无效。使用 --help 查看用法，请勿传入账号或凭据"
-            ),
+            [] => {}
+            _ => bail!("参数无效。使用 --help 查看用法，请勿传入账号或凭据"),
         }
         local_terminal()?;
         let steam = Steam::new()?;
@@ -138,13 +138,14 @@ impl Flow {
                 "请输入 Steam 登录名",
                 "请使用登录名，昵称无法用于登录。",
             )
-            .ask("账号", "输入 Steam 登录名")?;
+            .visible("账号", "输入 Steam 登录名")?;
+        let name = name.trim();
         ensure!(
             !name.is_empty() && name.len() <= 128 && name.bytes().all(|c| c.is_ascii_graphic()),
             "无效登录名"
         );
 
-        let completed = match self.attempt(&steam, &name, Ephemeral) {
+        let completed = match self.attempt(&steam, name, Ephemeral) {
             Err(e) if e.is::<SessionDenied>() => {
                 let panel = self
                     .panel("非持久化会话被拒绝")
@@ -159,7 +160,7 @@ impl Flow {
                     bail!("未切换持久化会话");
                 }
                 self.persistent = true;
-                self.attempt(&steam, &name, Persistent)?
+                self.attempt(&steam, name, Persistent)?
             }
             result => result?,
         };
@@ -318,12 +319,7 @@ impl Flow {
                 "此处只接受登录码。请勿输入激活码或恢复码。",
             );
             let mut code = if method == k_EAuthSessionGuardType_EmailCode {
-                loop {
-                    let input = panel.visible_or_empty("登录码", "输入五位邮件登录码")?;
-                    if !input.trim().is_empty() {
-                        break input;
-                    }
-                }
+                panel.visible("登录码", "输入五位邮件登录码")?
             } else {
                 panel.masked("登录码", "输入五位登录码")?
             };
@@ -376,10 +372,7 @@ impl Flow {
                     "请查看当前五位动态码，切勿输入短信或恢复码。",
                 );
             }
-            let mut value = panel.visible_or_empty("动态码", "输入当前五位动态码")?;
-            if value.is_empty() {
-                continue;
-            }
+            let mut value = panel.visible("动态码", "输入当前五位动态码")?;
             value.make_ascii_uppercase();
             let current = Zeroizing::new(key.generate_code(now()?));
             if value == current {
@@ -456,28 +449,19 @@ fn local_terminal() -> Result<()> {
         std::env::var_os("SSH_CONNECTION").is_none(),
         "请直接在 Mac 上运行"
     );
-    let limits = libc::rlimit {
-        rlim_cur: 0,
-        rlim_max: 0,
-    };
-    // This affects only the current process
-    ensure!(
-        unsafe { libc::setrlimit(libc::RLIMIT_CORE, &limits) } == 0,
-        "无法关闭进程内存转储"
-    );
-    Ok(())
+    setrlimit(
+        Resource::Core,
+        Rlimit {
+            current: Some(0),
+            maximum: Some(0),
+        },
+    )
+    .map_err(|_| anyhow::anyhow!("无法关闭进程内存转储"))
 }
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
+#[error("Steam 在{0}时拒绝了当前会话的访问权限")]
 struct SessionDenied(&'static str);
-
-impl std::fmt::Display for SessionDenied {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "Steam 在{}时拒绝了当前会话的访问权限", self.0)
-    }
-}
-
-impl std::error::Error for SessionDenied {}
 
 fn denied(code: EResult) -> bool {
     matches!(code, EResult::AccessDenied | EResult::InsufficientPrivilege)
@@ -596,13 +580,7 @@ fn otp_uri(name: &str, seed: &[u8; 20]) -> Zeroizing<String> {
     let mut uri = Zeroizing::new(String::with_capacity(512));
     use std::fmt::Write;
     write!(uri, "otpauth://totp/Steam:{name}?secret=").unwrap();
-    let alphabet = b"ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
-    for block in seed.as_chunks::<5>().0 {
-        let bits = block.iter().fold(0u64, |acc, b| (acc << 8) | u64::from(*b));
-        for i in (0..8).rev() {
-            uri.push(alphabet[((bits >> (5 * i)) & 31) as usize] as char);
-        }
-    }
+    BASE32_NOPAD.encode_append(seed, &mut uri);
     uri.push_str("&issuer=Steam");
     uri
 }
