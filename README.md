@@ -1,78 +1,83 @@
-# TwinGuard
+# TwinGuard for macOS
 
-A guided CLI wizard that clones your Steam Guard Mobile Authenticator into bot-usable secrets — without breaking the authenticator on your phone.
+在为自己的 Steam 账号**新登记**移动令牌时，用 iPhone 上的 Steam App 完成激活，再将同一次登记的五位登录码配置到 1Password。扫码登录、推送和交易确认仍由 Steam App 处理。每次运行只处理一个账号。
 
+> [!IMPORTANT]
+> **已绑定且两端验证码一致的账号无需再次运行。** TwinGuard 无法读取已有令牌，也无法在进程退出后重新显示登记二维码。[Steam 官方仅支持一个移动验证器](https://help.steampowered.com/en/faqs/view/7EFD-3CAE-64D3-1C31)，手机能否沿用待激活登记取决于服务端行为。[移除现有令牌会限制交易和社区市场 15 天](https://help.steampowered.com/en/faqs/view/348C-AB68-0C94-5442)。请先完成下方演练。
 
-https://github.com/user-attachments/assets/9bd017b3-65eb-466e-bd7c-2ccb2bb77451
+## 从源码构建
 
+已在 Apple Silicon Mac 上用 Rust 1.100.1 构建。需要 Git、Rust 和 Cargo，以及 Xcode Command Line Tools。项目用 Objective-C 调用 AppKit 和 Core Image，显示二维码需要本机图形桌面。
 
-If you want a Steam trading bot, market bot, or any account that logs in autonomously, you need the `shared_secret` and `identity_secret`. Steam generates those secrets exactly once, during initial Steam Guard setup, and never exposes them after that. The only way to extract them is to remove your current authenticator and add a new one through a script that captures the values before Steam hides them again.
+1. 运行 `xcode-select -p` 检查 Apple 工具链，如未安装则运行 `xcode-select --install`。可通过 [rustup](https://rustup.rs/) 安装 Rust，完成后用 `rustc --version` 和 `cargo --version` 检查环境。
+2. 使用有此私有仓库访问权限的 GitHub 账号克隆项目。已有本地副本时，直接进入含 `Cargo.toml` 的仓库根目录。
 
-TwinGuard does exactly that, with one important twist: **it stops the registration halfway through, so you can finalise on your phone.** Steam serves the same pending registration to your Steam Mobile app and to the script, which means both end up holding the same `shared_secret`. Your phone keeps generating Steam Guard codes normally, and your bot generates identical ones.
+   ```sh
+   git clone git@github.com:Mongkii/twinguard.git
+   cd twinguard
+   ```
 
-## Run it (no install, one command)
+3. 在仓库根目录执行以下命令。首次构建需要联网下载锁定的依赖。测试使用公开样例，不登录 Steam。
 
-### macOS / Linux
+   ```sh
+   cargo build --release --locked
+   cargo test --release --locked
+   ./target/release/twinguard --help
+   ```
+
+构建产物为 `target/release/twinguard`。以下命令均在仓库根目录执行。若单独保存了名为 `TwinGuard-Mac` 的可执行文件，在其所在目录用 `./TwinGuard-Mac` 替换命令中的 `./target/release/twinguard` 即可。
+
+## 检查与离线演练
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/Jasperhino/twinguard/main/install.sh | sh
+./target/release/twinguard --check
+./target/release/twinguard --demo
 ```
 
-### Windows (PowerShell or Windows Terminal — not Git Bash)
+- `--check` 只访问 Steam 公共时间接口。若失败，先检查网络和 Mac 的自动时间设置。
+- `--demo` 使用公开测试密钥。打开 iPhone 上的 1Password，新建空白测试登录条目，选择「添加更多 → 一次性密码」，点击二维码图标扫描 Mac 弹窗。不要把演练码存进真实账号。关闭弹窗后对照终端的五位码，输入 `r` 刷新或直接回车退出。放弃编辑或删除测试条目。
+- 若看到普通六位数字，或连续两轮都对不上，先检查 1Password 版本和两台设备的时间。确认演练通过后再继续。参阅 [1Password 扫码说明](https://support.1password.com/one-time-passwords/) 和 [Steam 五位码支持说明](https://www.1password.community/1password-at-home-31/details-on-how-to-add-steam-guard-codes-26232)。
 
-```powershell
-irm https://raw.githubusercontent.com/Jasperhino/twinguard/main/install.ps1 | iex
-```
+## 正式登记
 
-Each script auto-detects your OS and architecture, downloads the matching prebuilt binary from the latest GitHub Release into a temporary directory, and runs it. Nothing is installed system-wide and nothing is left behind after you reboot. No Rust toolchain, no Cargo, no Python.
-
-If you'd rather grab the binary yourself, releases live at https://github.com/Jasperhino/twinguard/releases — pick the right one for your platform and run it.
-
-### From source (if you have Cargo)
+确认 iPhone 已登录目标账号，能访问绑定邮箱和手机号，已备份现有恢复码。关闭录屏、屏幕共享和终端记录。请在本机交互式终端运行，勿将账号、密码或验证码放进命令行参数。
 
 ```sh
-cargo install --git https://github.com/Jasperhino/twinguard.git
-twinguard
+./target/release/twinguard
 ```
 
-## What you need before starting
+1. **核对账号。** 等待时钟检查通过并出现 `START`。如果确实需要重新登记且接受 15 天限制，在 iPhone 的 Steam Guard 设置中移除当前账号的旧令牌。已无移动令牌可跳过移除。输入 `START` 登录。
+2. **申请新令牌。** 按提示输入 Steam 登录名、密码并完成登录确认。密码和验证码输入时不回显。核对 SteamID 和 iPhone 当前账号，再次输入登录名才会发起登记。保持终端打开。
+3. **在 iPhone 激活。** 按提示检查短信或邮箱，在同一账号的 Steam Guard 中选择「添加验证器」。激活码只在官方 App 中输入。若收到两条同用途但内容不同的激活码，停止共存操作，先核实手机端状态。
+4. **验证手机。** 独立保存 iPhone 显示的新恢复码。激活完成后在终端输入 `DONE`，等待 Steam 状态检查通过，再输入 iPhone 上显示的五位动态码。此码只在本机核对。
+5. **登记到 1Password。** 在对应登录条目中添加「一次性密码」。在终端输入 `QR`，用 1Password 扫描并保存。二维码等同于密钥，请勿截图或分享。弹窗会在 90 秒后隐藏。点击「已扫码，返回终端」后输入 1Password 当前五位码。若弹窗已自动隐藏，输入 `V` 核验或 `QR` 再次显示。
+6. **验收。** 看到「核对通过」后，等下一轮再比对两端动态码。在自己打开的 [Steam 官方登录页](https://store.steampowered.com/login/) 验证登录码、扫码和推送。只批准自己发起的请求。交易确认留到真实交易时验证。
 
-- A Steam account.
-- Your account's recovery code, **or** access to the Steam Mobile app currently set as the authenticator. You need this to remove the existing Steam Guard.
-- An email account that can receive Steam's login confirmation codes.
-- A phone that can receive SMS for the Steam Guard activation code.
-- Acceptance that **removing your authenticator triggers a 15-day hold on trades and Market listings.** That is Valve's policy. TwinGuard cannot bypass it.
+多个账号请逐个操作。每次先切换 iPhone 账号和 1Password 条目，确认当前账号已完成验收再开始下一次。每个账号都有独立的二维码和恢复码。
 
-## What TwinGuard does, step by step
+### 登录会话与授权清理
 
-1. Explains the trade-hold caveat and confirms you want to proceed.
-2. Confirms you have already removed your existing Steam Guard. (Valve does not expose an API for this — you have to do it via the Steam Mobile app or with your recovery code.)
-3. Prompts for your Steam username and password.
-4. Handles the email login code Steam sends to verify the new session.
-5. Calls Steam's `AddAuthenticator` API — Steam generates the secrets and sends an SMS to your phone.
-6. Displays `shared_secret`, `identity_secret`, `revocation_code`, and the otpauth URI on screen.
-7. Writes them to `2FA-secrets.json` in the current directory.
-8. **Stops there.** Tells you to open Steam Mobile → Add Authenticator → enter the SMS code there. That second SMS from Steam Mobile should contain the same code; if it does, Steam serves the same secrets to Steam Mobile and your phone finalises the registration.
-9. Reminds you — loudly — to back up the `revocation_code` and delete `2FA-secrets.json` once stored somewhere safe.
+程序优先请求非持久化会话（`Ephemeral`）。「登记验证通过」表示在该请求模式下，服务端状态和手机动态码已通过核验。登录响应没有回显实际会话策略，仍应检查已授权设备。
 
-## What TwinGuard does not do
+若 Steam 拒绝访问且没有令牌已发放的迹象，程序会提供一次持久化重试。权限拒绝也可能源自账号限制。已收到激活消息时请直接回车退出并检查手机。否则可输入 `PERSIST` 重新登录。无论成功、失败或中途退出，请在 Steam Guard 的授权设备中核对登录时间，单独登出本次 `TwinGuard Mac` 会话，保留 iPhone。
 
-- It does not store, transmit, or phone home with your secrets. Everything stays on your machine. Read [`src/main.rs`](src/main.rs) — it's about 200 lines.
-- It does not remove your existing Steam Guard for you. Valve requires that to happen through the Steam Mobile app or the recovery-code flow.
-- It does not bypass the 15-day trade hold. Nothing can.
-- It does not call `FinalizeAddAuthenticator` itself — finalising in the script would leave your phone's Steam Mobile app without an authenticator. The whole point of TwinGuard is to let both finish in sync.
+## 遇到问题
 
-## Built on
+| 情况 | 建议操作 |
+| --- | --- |
+| 登录失败或被限流 | 停止重试。如果已移除旧令牌，优先在 iPhone 官方 App 内恢复保护。 |
+| 登记超时、状态不明或手机码不匹配 | 不要重复移除令牌。先在手机确认状态并保存恢复码，无法访问时联系 [Steam 支持](https://help.steampowered.com/)。 |
+| 仅 1Password 码不匹配 | 保持程序打开，核对条目和时间，等刷新后再核验。可在提示处重新扫码，最多四轮。 |
+| 已关闭程序，尚未完成扫码 | 程序没有可恢复的密钥文件。保留手机上有效的令牌，不要为了测试重复登记。 |
 
-- [`steamguard`](https://crates.io/crates/steamguard) — the Rust library behind [`steamguard-cli`](https://github.com/dyc3/steamguard-cli) (a port of Steam Desktop Authenticator). Does the actual Steam protocol work.
-- [`dialoguer`](https://crates.io/crates/dialoguer) — interactive prompts.
-- [`console`](https://crates.io/crates/console) — styled terminal output.
-- [`reqwest`](https://crates.io/crates/reqwest) — HTTPS to Steam's API.
+## 数据与构建清理
 
-## Why not just use `steamguard-cli`?
+- 程序在内存中生成登记二维码，仅包含登录用的密钥及账号标签。不会将密钥、恢复码或会话写入项目文件，也不主动写入剪贴板。终端会显示登录名和 SteamID。系统缓存、第三方录屏和外部代理由运行环境管理。
+- 正式登录使用 Steam API。客户端遵循系统及环境代理配置，请只在可信环境下运行。将密码与动态码放在同一保险库会增加保险库失守的影响，请另行保护恢复途径。
+- 在仓库根目录运行 `cargo clean` 可清理项目构建目录，**包括其中的可执行文件**。如需保留程序，请先将它复制到其他目录。Cargo 的共享依赖缓存由 Cargo 管理。
 
-`steamguard-cli setup` does run the same Steam API calls, but it calls `FinalizeAddAuthenticator` in the script. That works fine if you only care about the bot, but it leaves your phone without a working authenticator — the Steam Mobile app cannot import an existing maFile, so you can't put the secrets back. TwinGuard's deliberate decision to **not finalize in code** is the difference. Steam Mobile finalises on the phone using the same pending registration, both sides walk away with the same `shared_secret`, and everything keeps working.
+## 源码与依赖
 
-## License
+基于 [Jasperhino/twinguard 的 8410a32](https://github.com/Jasperhino/twinguard/tree/8410a321595a19578221d7ce3254e1a689979fac) 改写。参见 [Rust 登记流程](src/main.rs)、[macOS 二维码窗口](src/qr.m) 和 [原生构建脚本](build.rs)。
 
-MIT.
+保留 [Cargo.lock](Cargo.lock) 和 [本地 steamguard 0.14.2](vendor/steamguard/) 才能按本项目的会话策略构建。依赖中的 [userlogin.rs](vendor/steamguard/src/userlogin.rs) 和 [refresher.rs](vendor/steamguard/src/refresher.rs) 已修改，用于指定会话模式并识别权限错误。其余依赖文件含上游测试样例及 [MIT](vendor/steamguard/LICENSE-MIT) 和 [Apache 2.0](vendor/steamguard/LICENSE-APACHE) 许可。
