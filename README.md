@@ -1,5 +1,24 @@
 # TwinGuard for macOS
 
+> [!TIP]
+> 自从 1Password 支持展示 Steam 验证码后，一直在找一个能支持 1Password 与手机上 Steam Guard 共存的方案
+> 
+> 看到有网友做了[Jasperhino/twinguard](https://github.com/Jasperhino/twinguard)。能满足我需求，但让 AI 审查后发现有一些问题，于是做了这个版本
+>
+> 功能：
+> - 在手机绑定 Steam Guard 的同时，提取动态验证码的相关参数。其他三方密码管理器能使用该参数生成验证码
+> - 绑定后 Steam Guard 仍在你手机上，不会像 steamguard-cli 一样只能存储在电脑
+> 
+> 特点：
+> - 基于原 repo，让 AI 做了全面的安全性审查和 bug fix
+> - 不在电脑上存储任何中间产物、临时文件
+> - 交互式操作流程
+>
+> 注意：
+> - 不支持提取已绑定的 Steam Guard，必须重新绑定
+> - 仅针对个人需求做了 mac 版本。要支持其他平台，请让你的 AI 帮忙
+> - 如果不清楚如何构建、运行，也请让你的 AI 帮忙
+
 在为自己的 Steam 账号**新登记**移动令牌时，用 iPhone 上的 Steam App 完成激活，再将同一次登记的五位登录码配置到 1Password。扫码登录、推送和交易确认仍由 Steam App 处理。每次运行只处理一个账号。
 
 > [!IMPORTANT]
